@@ -6,11 +6,10 @@ Use `Get-Command <tool>` first. For commonly missing tools:
 
 ```powershell
 winget install --id Hashicorp.Vagrant -e
-winget install --id Kubernetes.kubectl -e
+winget install --id Kubernetes.kubectl -e   # optional
 ```
 
 Close and reopen the terminal after installation so PATH changes are reloaded.
-
 
 ## Hyper-V optional-feature cmdlet failure
 

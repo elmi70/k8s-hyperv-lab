@@ -46,7 +46,8 @@ mkdir -p /etc/containerd
 sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 systemctl enable containerd
 systemctl restart containerd
-containerd config dump | grep -q 'SystemdCgroup = true' \
+containerd_cfg="$(containerd config dump)"
+grep -q 'SystemdCgroup = true' <<< "$containerd_cfg" \
   || { echo "containerd is not configured with SystemdCgroup = true" >&2; exit 1; }
 
 log ">>> kubelet node IP ($NODE_IP)"
@@ -77,7 +78,8 @@ apt-mark hold kubelet kubeadm kubectl > /dev/null
 systemctl enable --now kubelet
 
 log ">>> crictl $CRICTL_VERSION"
-if ! crictl --version 2>/dev/null | grep -q "${CRICTL_VERSION#v}"; then
+crictl_installed="$(crictl --version 2>/dev/null || true)"
+if [[ "$crictl_installed" != *"${CRICTL_VERSION#v}"* ]]; then
   archive="crictl-${CRICTL_VERSION}-linux-amd64.tar.gz"
   base="https://github.com/kubernetes-sigs/cri-tools/releases/download/${CRICTL_VERSION}"
   cd /tmp
@@ -98,7 +100,8 @@ crictl version > /dev/null
 
 if [ "$NODE_ROLE" = "control-plane" ]; then
   log ">>> etcd clients $ETCD_TOOLS_VERSION"
-  if ! etcdctl version 2>/dev/null | grep -q "${ETCD_TOOLS_VERSION#v}"; then
+  etcdctl_installed="$(etcdctl version 2>/dev/null || true)"
+  if [[ "$etcdctl_installed" != *"${ETCD_TOOLS_VERSION#v}"* ]]; then
     archive="etcd-${ETCD_TOOLS_VERSION}-linux-amd64.tar.gz"
     cd /tmp
     retry curl -fsSLO "https://github.com/etcd-io/etcd/releases/download/${ETCD_TOOLS_VERSION}/$archive"

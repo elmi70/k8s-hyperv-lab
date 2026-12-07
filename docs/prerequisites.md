@@ -68,7 +68,7 @@ Install commonly missing tools:
 
 ```powershell
 winget install --id Hashicorp.Vagrant -e
-winget install --id Kubernetes.kubectl -e
+winget install --id Kubernetes.kubectl -e   # optional
 ```
 
 Packer and `oscdimg` are only needed if you build the box yourself, which happens in the separate [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) repository (see [Getting the box](image-build.md)). Open a new terminal after installing so PATH updates.

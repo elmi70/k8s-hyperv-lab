@@ -11,7 +11,7 @@ Run everything from the repository root in an **elevated PowerShell 7** session 
 | 1 | `.\powershell\Test-K8sLabReady.ps1` | Host preflight: `vmms` running and required tools installed (`git`, `vagrant`). Exits 1 if any fail. A missing `kube-lab-net` switch or an unregistered box only produces a warning (`Deploy-K8sLab.ps1` creates the switch). It does not check the cluster. |
 | 2 | `vagrant box add ubuntu2604-hyperv "<box URL>" --checksum <sha256> --checksum-type sha256` | Register the Ubuntu 26.04.1 box, downloaded from Azure Storage or built in the hyperv-packer-images repository (see [Getting the box](image-build.md)). |
 | 3 | `.\powershell\Deploy-K8sLab.ps1` | Does everything else in order (below). Add `-StopBeforeInit` to stop before `kubeadm init`. |
-| 4 | `kubectl get nodes -o wide` | Confirm all three nodes are `Ready`. Full checks: [Post-deployment validation](post-deployment-validation.md). |
+| 4 | `kubectl get nodes -o wide` | Confirm all three nodes are `Ready` (without `kubectl` on Windows: `cd vagrant; vagrant ssh control1`, then run it there). Full checks: [Post-deployment validation](post-deployment-validation.md). |
 
 ### What `Deploy-K8sLab.ps1` runs for you
 

@@ -6,7 +6,7 @@ We build our own box instead of pulling one from a public registry because Hashi
 
 ## Option 1: download the published box
 
-The box is about 2.6 GiB, over GitHub Releases' 2 GiB per-file limit, so it is hosted in an Azure Storage account. Get the URL and the SHA-256 from the image repository's release notes or from `SHA256SUMS` next to the box, then register it:
+The box is about 2.6 GiB, over GitHub Releases' 2 GiB per-file limit, so it is hosted in an Azure Storage account. Get the URL and the SHA-256 from whoever published the box (the `SHA256SUMS` file sits next to it in the storage container), then register it:
 
 ```powershell
 vagrant box add ubuntu2604-hyperv "<box URL>" --checksum <sha256> --checksum-type sha256

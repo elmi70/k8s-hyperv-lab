@@ -20,7 +20,9 @@ log ">>> Traefik GatewayClass"
 kubectl get gatewayclass
 
 log ">>> Default StorageClass"
-kubectl get storageclass | grep -q 'local-path (default)' \
+# Capture first: `grep -q` can close the pipe early and, with pipefail, fail the pipeline.
+storage_classes="$(kubectl get storageclass)"
+grep -q 'local-path (default)' <<< "$storage_classes" \
   || { echo "local-path is not the default StorageClass" >&2; exit 1; }
 
 log ">>> Dynamic storage (test PVC and pod)"

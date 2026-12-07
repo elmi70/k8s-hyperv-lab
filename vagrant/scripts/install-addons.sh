@@ -38,8 +38,8 @@ retry kubectl apply -f "$METALLB_YAML"
 log ">>> Metrics Server $METRICS_SERVER_VERSION"
 retry kubectl apply -f "https://github.com/kubernetes-sigs/metrics-server/releases/download/${METRICS_SERVER_VERSION}/components.yaml"
 # Lab kubelet certificates are self-signed. Add the flags only once so reruns stay clean.
-if ! kubectl -n kube-system get deployment metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' \
-  | grep -q -- '--kubelet-insecure-tls'; then
+metrics_args="$(kubectl -n kube-system get deployment metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}')"
+if ! grep -q -- '--kubelet-insecure-tls' <<< "$metrics_args"; then
   kubectl -n kube-system patch deployment metrics-server --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"},{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-preferred-address-types=InternalIP,Hostname"}]'
 fi
 kubectl -n kube-system rollout status deployment/metrics-server --timeout=5m
@@ -53,7 +53,8 @@ log ">>> Gateway API $GATEWAY_API_VERSION"
 retry kubectl apply --server-side --force-conflicts -f "https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION}/standard-install.yaml"
 
 log ">>> Helm $HELM_VERSION"
-if ! helm version --short 2>/dev/null | grep -q "^${HELM_VERSION}"; then
+helm_installed="$(helm version --short 2>/dev/null || true)"
+if [[ "$helm_installed" != "${HELM_VERSION}"* ]]; then
   archive="/tmp/helm-${HELM_VERSION}.tar.gz"
   retry curl -fsSL -o "$archive" "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
   echo "${HELM_SHA256}  ${archive}" | sha256sum -c -

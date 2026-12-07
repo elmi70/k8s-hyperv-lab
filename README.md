@@ -122,7 +122,7 @@ Install commonly missing tools with WinGet:
 
 ```powershell
 winget install --id Hashicorp.Vagrant -e
-winget install --id Kubernetes.kubectl -e
+winget install --id Kubernetes.kubectl -e   # optional
 ```
 
 See [Prerequisites](docs/prerequisites.md) for the full setup and troubleshooting guide.
@@ -164,7 +164,7 @@ For the full order of scripts, including day-to-day start/stop, snapshots and re
 
 ## Post-deployment validation
 
-After deployment, perform a quick health check from Windows PowerShell:
+After deployment, perform a quick health check from Windows PowerShell (needs `kubectl` on Windows; otherwise run the same commands after `cd vagrant; vagrant ssh control1`):
 
 ```powershell
 kubectl get nodes -o wide
@@ -236,6 +236,5 @@ k8s-hyperv-lab/
 `kubeadm init` creates `admin.conf`, which grants cluster-admin access. The deployment copies this credential to the Windows user's `~/.kube/config`. The deployment overwrites `~/.kube/config`; if that file already exists and differs, it is first backed up as `~/.kube/config.bak-<timestamp>` (merge any other cluster contexts back yourself). **Never commit, publish, or share that file.**
 
 The worker join command contains a kubeadm bootstrap token. Deploy-K8sLab.ps1 passes the join command to the workers through a session-only environment variable (`K8S_LAB_JOIN_COMMAND`) that is removed afterwards; it is not written to the repository. The token expires after 24 hours.
-
 
 Generated images, kubeconfigs, private keys, environment files, Vagrant state, Packer output, PowerShell transcripts and other local secrets are excluded from Git. Review `git status`, `git status --ignored`, and suspicious secret-like strings before every public release.
