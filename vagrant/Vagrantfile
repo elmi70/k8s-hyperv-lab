@@ -5,7 +5,7 @@ Vagrant.configure("2") do |config|
 
   # The Hyper-V provider defaults to an SMB synced folder, which prompts for Windows
   # credentials during `vagrant up` and would hang the automated deploy. Nothing in the
-  # lab needs /vagrant (Ansible runs from WSL), so disable it.
+  # lab needs /vagrant (the scripts are uploaded by Vagrant), so disable it.
   config.vm.synced_folder ".", "/vagrant", disabled: true
 
   # Management NIC: the Hyper-V Default Switch provides DHCP, which Vagrant needs
@@ -27,15 +27,37 @@ Vagrant.configure("2") do |config|
   worker_memory  = mem.call("K8S_LAB_WORKER_MEMORY_MB", 6144)
 
   nodes = {
-    "control1" => { cpus: 2, memory: control_memory, ip: "192.168.77.11" },
-    "worker1"  => { cpus: 4, memory: worker_memory,  ip: "192.168.77.12" },
-    "worker2"  => { cpus: 4, memory: worker_memory,  ip: "192.168.77.13" }
+    "control1" => { cpus: 2, memory: control_memory, ip: "192.168.77.11", role: "control-plane" },
+    "worker1"  => { cpus: 4, memory: worker_memory,  ip: "192.168.77.12", role: "worker" },
+    "worker2"  => { cpus: 4, memory: worker_memory,  ip: "192.168.77.13", role: "worker" }
   }
 
+  # Versions and CIDRs come from lab.env (one KEY=VALUE per line) and are passed to every
+  # provisioning script as environment variables.
+  lab_env = {}
+  File.readlines(File.join(__dir__, "..", "lab.env")).each do |line|
+    line = line.strip
+    next if line.empty? || line.start_with?("#")
+    key, value = line.split("=", 2)
+    lab_env[key] = value
+  end
+
+  # Each script is uploaded with scripts/lib.sh (retry, log, require_env) prepended.
+  lib = File.read(File.join(__dir__, "scripts", "lib.sh"))
+  script = lambda { |name| lib + "\n" + File.read(File.join(__dir__, "scripts", "#{name}.sh")) }
+
+  # Every provisioner below is `run: "never"`: powershell/Deploy-K8sLab.ps1 runs them in order with
+  # `vagrant provision <node> --provision-with <name>`, which also works for single re-runs.
   nodes.each do |name, spec|
     config.vm.define name do |node|
       node.vm.hostname = name
       node.vm.network "public_network", bridge: mgmt_switch
+
+      node_env = lab_env.merge(
+        "NODE_IP" => spec[:ip],
+        "NODE_ROLE" => spec[:role],
+        "JOIN_COMMAND" => ENV.fetch("K8S_LAB_JOIN_COMMAND", "")
+      )
 
       node.vm.provision "lab-net",
         type: "shell",
@@ -43,11 +65,26 @@ Vagrant.configure("2") do |config|
         path: "scripts/configure-lab-nic.sh",
         args: [spec[:ip]]
 
+      %w[prepare-node bootstrap-control-plane join-worker].each do |step|
+        node.vm.provision step, type: "shell", run: "never", env: node_env, inline: script.call(step)
+      end
+
+      # Lab manifests used by install-addons.sh (kubectl and helm run on the control plane).
+      node.vm.provision "manifests-calico", type: "file", run: "never",
+        source: "../kubernetes/calico/installation.yaml", destination: "/tmp/lab-calico-installation.yaml"
+      node.vm.provision "manifests-metallb", type: "file", run: "never",
+        source: "../kubernetes/metallb/address-pool.yaml", destination: "/tmp/lab-metallb-address-pool.yaml"
+      node.vm.provision "manifests-traefik", type: "file", run: "never",
+        source: "../kubernetes/traefik/values.yaml", destination: "/tmp/lab-traefik-values.yaml"
+      %w[install-addons validate-cluster].each do |step|
+        node.vm.provision step, type: "shell", run: "never", env: node_env, inline: script.call(step)
+      end
+
       node.vm.provider "hyperv" do |hv|
         hv.vmname = "k8s-lab-#{name}"
         hv.cpus = spec[:cpus]
         # Fixed memory (no dynamic memory / maxmemory): Kubernetes nodes need stable memory,
-        # and it matches the Packer build, which also disables dynamic memory.
+        # and it matches the box build, which also disables dynamic memory.
         hv.memory = spec[:memory]
         hv.enable_virtualization_extensions = true
         # Keep checkpoints available for Save-K8sSnapshot.ps1 but stop Hyper-V
