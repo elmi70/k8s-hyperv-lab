@@ -3,8 +3,8 @@
 # Environment: JOIN_COMMAND (the `kubeadm join ...` line printed by the control plane;
 # Deploy-K8sLab.ps1 creates a fresh one and passes it in).
 set -euo pipefail
-# shellcheck source=lib.sh
 # The Vagrantfile prepends lib.sh to the script it uploads; when run from a checkout, source it.
+# shellcheck source=lib.sh source-path=SCRIPTDIR
 [ -f "$(dirname "$0")/lib.sh" ] && source "$(dirname "$0")/lib.sh"
 require_env JOIN_COMMAND
 

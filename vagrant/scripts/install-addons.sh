@@ -5,8 +5,8 @@
 # Environment: POD_CIDR LAB_CIDR CALICO_VERSION METALLB_VERSION METRICS_SERVER_VERSION
 # LOCAL_PATH_PROVISIONER_VERSION GATEWAY_API_VERSION TRAEFIK_CHART_VERSION HELM_VERSION HELM_SHA256
 set -euo pipefail
-# shellcheck source=lib.sh
 # The Vagrantfile prepends lib.sh to the script it uploads; when run from a checkout, source it.
+# shellcheck source=lib.sh source-path=SCRIPTDIR
 [ -f "$(dirname "$0")/lib.sh" ] && source "$(dirname "$0")/lib.sh"
 require_env POD_CIDR LAB_CIDR CALICO_VERSION METALLB_VERSION METRICS_SERVER_VERSION \
   LOCAL_PATH_PROVISIONER_VERSION GATEWAY_API_VERSION TRAEFIK_CHART_VERSION HELM_VERSION HELM_SHA256

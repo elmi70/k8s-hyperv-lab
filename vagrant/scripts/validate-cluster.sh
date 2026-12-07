@@ -2,8 +2,8 @@
 # Validate the finished lab from the control plane. Exits non-zero on the first failure.
 # Environment: LAB_CIDR
 set -euo pipefail
-# shellcheck source=lib.sh
 # The Vagrantfile prepends lib.sh to the script it uploads; when run from a checkout, source it.
+# shellcheck source=lib.sh source-path=SCRIPTDIR
 [ -f "$(dirname "$0")/lib.sh" ] && source "$(dirname "$0")/lib.sh"
 require_env LAB_CIDR
 

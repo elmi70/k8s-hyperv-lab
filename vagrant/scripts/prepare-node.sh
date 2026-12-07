@@ -4,8 +4,8 @@
 # Environment (from lab.env and the Vagrantfile): KUBERNETES_VERSION CRICTL_VERSION
 # ETCD_TOOLS_VERSION NODE_IP NODE_ROLE (control-plane|worker)
 set -euo pipefail
-# shellcheck source=lib.sh
 # The Vagrantfile prepends lib.sh to the script it uploads; when run from a checkout, source it.
+# shellcheck source=lib.sh source-path=SCRIPTDIR
 [ -f "$(dirname "$0")/lib.sh" ] && source "$(dirname "$0")/lib.sh"
 require_env KUBERNETES_VERSION CRICTL_VERSION ETCD_TOOLS_VERSION NODE_IP NODE_ROLE
 

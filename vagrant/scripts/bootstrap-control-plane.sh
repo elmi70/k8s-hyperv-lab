@@ -2,8 +2,8 @@
 # Run kubeadm init on the control plane. Idempotent: does nothing if the cluster already exists.
 # Environment: KUBERNETES_VERSION POD_CIDR SERVICE_CIDR NODE_IP
 set -euo pipefail
-# shellcheck source=lib.sh
 # The Vagrantfile prepends lib.sh to the script it uploads; when run from a checkout, source it.
+# shellcheck source=lib.sh source-path=SCRIPTDIR
 [ -f "$(dirname "$0")/lib.sh" ] && source "$(dirname "$0")/lib.sh"
 require_env KUBERNETES_VERSION POD_CIDR SERVICE_CIDR NODE_IP
 
