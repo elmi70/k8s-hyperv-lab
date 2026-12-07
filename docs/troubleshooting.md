@@ -11,14 +11,6 @@ winget install --id Kubernetes.kubectl -e
 
 Close and reopen the terminal after installation so PATH changes are reloaded.
 
-## Missing Ansible
-
-Inside WSL Ubuntu:
-
-```bash
-sudo apt update
-sudo apt install -y ansible
-```
 
 ## Hyper-V optional-feature cmdlet failure
 
@@ -42,10 +34,6 @@ vagrant provision --provision-with lab-net
 
 If `New-K8sLabNetwork.ps1` reports that `192.168.77.0/24` is already routed through another interface or NAT, another tool (Docker, WSL, a VPN or another lab) owns the subnet. Remove it or change the prefix.
 
-## Ansible cannot connect: `UNPROTECTED PRIVATE KEY FILE`
-
-Files under `/mnt/c` look world-readable inside WSL, and `ssh` refuses such keys. `New-K8sAnsibleInventory.ps1` therefore copies each node's Vagrant key into the WSL distribution at `~/.ssh/k8s-lab/<node>` with mode 600 and points the inventory at the copy. If you see this error, regenerate the inventory (re-run `Deploy-K8sLab.ps1`) rather than pointing Ansible at a key on the Windows drive.
-
 ## `vagrant up` asks for a Windows username and password
 
 That is Vagrant's default SMB synced folder. The Vagrantfile disables it (`synced_folder ".", "/vagrant", disabled: true`); if you see the prompt, check that the line is still present.
@@ -61,7 +49,7 @@ $env:K8S_LAB_BOX = 'my-box-name'
 
 ## Package or download failures during deployment
 
-The playbooks retry apt and download tasks five times. If a task still fails, check internet access from the nodes (`vagrant ssh control1`, then `curl -I https://pkgs.k8s.io`) and re-run `Deploy-K8sLab.ps1`; the playbooks are safe to re-run.
+The provisioning scripts retry apt and download steps. If one still fails, check internet access from the nodes (`vagrant ssh control1`, then `curl -I https://pkgs.k8s.io`) and re-run `Deploy-K8sLab.ps1`, or re-run a single step with `cd vagrant; vagrant provision <node> --provision-with <name>` (names: `prepare-node`, `bootstrap-control-plane`, `join-worker`, `install-addons`, `validate-cluster`). The scripts are idempotent.
 
 ## `Deploy-K8sLab.ps1` is blocked: "not digitally signed" or a security warning
 
@@ -82,10 +70,6 @@ Vagrant locks each machine. A previous run is still finishing or crashed. Wait, 
 ## The deploy fails at "Failed to configure 192.168.77.x" or "SSH connection was unexpectedly closed"
 
 See [Networking](networking.md): the lab netplan id must sort before the box's catch-all `all-en` rule (`configure-lab-nic.sh` uses `a0-k8slab`), and `netplan apply` can drop the SSH session, so the script is idempotent and the deploy retries. To retry one node by hand: `cd vagrant; vagrant provision <node> --provision-with lab-net`.
-
-## Ansible connectivity check fails: `ssh: connect to host 172.24.x.x port 22: Connection timed out`
-
-The VMs are running but WSL 2 cannot reach the Hyper-V switches. `Deploy-K8sLab.ps1` normally enables IP forwarding on the `vEthernet` interfaces itself (`powershell\Enable-K8sLabWslRouting.ps1`). If you still see the timeout, run that script from an elevated PowerShell 7 window and check that all three interfaces report forwarding enabled; see [Prerequisites](prerequisites.md#wsl-must-be-able-to-reach-the-hyper-v-switches).
 
 ## Layered diagnosis
 

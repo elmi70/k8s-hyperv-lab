@@ -12,30 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install validation tools
-        run: python -m pip install ansible-core yamllint shellcheck-py actionlint-py
+        run: python -m pip install yamllint shellcheck-py actionlint-py
       - name: YAML lint
         run: yamllint -c .yamllint.yml .
-      - name: Ansible syntax
+      - name: lab.env format
         run: |
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/prerequisites.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/kubernetes-packages.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/install-node-tools.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/preflight.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/bootstrap-cluster.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/install-cni.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/install-metallb.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/install-metrics-server.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/install-local-path.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/install-traefik.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.example.yml ansible/playbooks/validate-cluster.yml
-      - name: Render Jinja templates
-        run: |
-          ansible control1 -i ansible/inventory/hosts.example.yml -c local -m template \
-            -a "src=ansible/templates/kubeadm-config.yaml.j2 dest=${RUNNER_TEMP}/kubeadm-config.yaml"
-          cat "${RUNNER_TEMP}/kubeadm-config.yaml"
-          yamllint -d relaxed "${RUNNER_TEMP}/kubeadm-config.yaml"
+          grep -vE '^(#|$)' lab.env | grep -vE '^[A-Z][A-Z0-9_]*=[^[:space:]]+$' && { echo "lab.env must contain only KEY=VALUE lines"; exit 1; } || true
       - name: Shell script lint
-        run: shellcheck vagrant/scripts/*.sh
+        run: shellcheck -x vagrant/scripts/*.sh
       - name: Vagrantfile syntax
         run: ruby -c vagrant/Vagrantfile
       - name: Workflow lint

@@ -58,10 +58,10 @@ try {
 
   # Kubernetes needs a unique hostname, product UUID and primary MAC on every node.
   $identity = foreach ($n in $nodes) {
-    $line = Invoke-NodeCommand $n 'echo "$(hostname)|$(sudo cat /sys/class/dmi/id/product_uuid)|$(cat /sys/class/net/$(ip -4 route show default | awk ''{print $5; exit}'')/address)"' |
-      Where-Object { $_ -match '\|' } | Select-Object -Last 1
-    $parts = "$line".ToLowerInvariant().Split('|')
-    [pscustomobject]@{ Node = $n; Hostname = $parts[0]; Uuid = $parts[1]; Mac = $parts[2] }
+    # Three lines: hostname, product UUID, MAC of the default-route NIC.
+    $lines = @(Invoke-NodeCommand $n 'hostname; sudo cat /sys/class/dmi/id/product_uuid; cat /sys/class/net/$(ip -4 route show default | awk ''{print $5; exit}'')/address' | Select-Object -Last 3)
+    if ($lines.Count -ne 3) { throw "Could not read the node identity of $n." }
+    [pscustomobject]@{ Node = $n; Hostname = $lines[0].ToLowerInvariant(); Uuid = $lines[1].ToLowerInvariant(); Mac = $lines[2].ToLowerInvariant() }
   }
   foreach ($field in 'Hostname', 'Uuid', 'Mac') {
     $values = @($identity | ForEach-Object { $_.$field })

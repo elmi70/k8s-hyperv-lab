@@ -57,7 +57,7 @@ Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All
 ## Windows tools
 
 ```powershell
-$tools = @("git", "vagrant", "kubectl", "wsl")
+$tools = @("git", "vagrant", "kubectl")
 foreach ($tool in $tools) {
   Write-Host "`n=== $tool ===" -ForegroundColor Cyan
   Get-Command $tool -ErrorAction SilentlyContinue | Select-Object Name, Source
@@ -79,50 +79,5 @@ Verify:
 git --version
 vagrant --version
 kubectl version --client
-wsl --version
-wsl --list --verbose
 ```
 
-## WSL Ubuntu
-
-`Deploy-K8sLab.ps1` runs Ansible in the WSL distribution named `Ubuntu-26.04` by default (check with `wsl --list --verbose`). For a different distribution, pass `-WslDistribution <name>` to `Deploy-K8sLab.ps1` (and to `New-K8sAnsibleInventory.ps1` if you run it directly).
-
-Inside the distribution:
-
-```bash
-for tool in ansible python3 ssh; do
-  printf "%-10s " "$tool"
-  command -v "$tool" || echo "MISSING"
-done
-```
-
-If required:
-
-```bash
-sudo apt update
-sudo apt install -y ansible
-```
-
-### WSL must be able to reach the Hyper-V switches
-
-Ansible runs inside WSL 2, which sits on its own NAT network (for example `172.30.64.0/20`), while the VMs are on the Hyper-V Default Switch (`172.24.x.x`, used for SSH) and `kube-lab-net` (`192.168.77.0/24`). Windows does not forward packets between those switches by default, so the deploy can stop at the Ansible connectivity check with `ssh: connect to host 172.24.x.x port 22: Connection timed out` even though the VMs are running.
-
-Enabling IP forwarding on the three `vEthernet` interfaces (WSL, Default Switch and `kube-lab-net`) fixes this. `Deploy-K8sLab.ps1` does it for you: it runs `powershell\Enable-K8sLabWslRouting.ps1`, which starts the WSL distribution (so its interface exists) and enables forwarding on any of those interfaces that do not have it yet. The script is idempotent and needs the elevated session you already use. You can also run it on its own:
-
-```powershell
-.\powershell\Enable-K8sLabWslRouting.ps1
-```
-
-The manual equivalent is:
-
-```powershell
-Get-NetIPInterface -AddressFamily IPv4 |
-  Where-Object { $_.InterfaceAlias -match 'vEthernet \((WSL|Default Switch|kube-lab-net)' } |
-  Set-NetIPInterface -Forwarding Enabled
-```
-
-Windows or WSL may reset the setting on restart; every deploy re-applies it, and you can re-run the script if the timeout returns later (for example after a reboot, when you start the lab with `Start-K8sLab.ps1` and use Ansible by hand). If forwarding is not enough, WSL's mirrored networking mode (`networkingMode=mirrored` in `%UserProfile%\.wslconfig`) is an alternative that I have not tested with this lab.
-
-### Optional: cap WSL memory
-
-WSL 2 can claim up to half of your RAM while Ansible runs. See "Low-memory laptops" in the README for a `.wslconfig` example.

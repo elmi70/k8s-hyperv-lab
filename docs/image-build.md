@@ -44,7 +44,7 @@ The lab assumes the details in the image repository's [image contract](https://g
 - The `vagrant` user with Vagrant's insecure keys (the Vagrantfile sets `insert_key = false`), and passwordless sudo.
 - The Hyper-V KVP daemon, so Vagrant can learn each VM's IP from Hyper-V.
 - A catch-all DHCP netplan rule with id `all-en`. The lab's static-address file therefore uses the id `a0-k8slab` so it sorts first; see [Networking](networking.md).
-- No Kubernetes software: Ansible installs everything after the VMs exist.
+- No Kubernetes software: the provisioning scripts install everything after the VMs exist.
 
 If you change any of these in the image, update the lab as well, and note the box version you tested with.
 

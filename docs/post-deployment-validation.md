@@ -2,7 +2,7 @@
 
 Use this runbook after the initial deployment, after restoring a Hyper-V checkpoint, or after making cluster/networking changes.
 
-Expected component versions below match the pins in `ansible/inventory/group_vars/all.yml`; update this runbook when you change them.
+Expected component versions below match the pins in `lab.env`; update this runbook when you change them.
 
 ## 1. Kubernetes nodes
 
@@ -166,12 +166,11 @@ Verify:
 
 ## 8. Automated validation
 
-The deployment runs the validation playbook automatically. Re-run it from WSL when needed:
+The deployment runs `validate-cluster.sh` automatically (on `control1`). Re-run it when needed:
 
-```bash
-ansible-playbook \
-  -i ansible/inventory/hosts.yml \
-  ansible/playbooks/validate-cluster.yml
+```powershell
+cd vagrant
+vagrant provision control1 --provision-with validate-cluster
 ```
 
 ## Final acceptance checklist

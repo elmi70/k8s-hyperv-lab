@@ -35,11 +35,6 @@ token.txt
 credentials*
 secrets*
 
-# Ansible
-*.retry
-.vault_pass
-vault-password*
-ansible/vault-password*
 
 # Terraform future-proofing
 .terraform/
@@ -73,7 +68,6 @@ tmp/
 temp/
 .local/
 .local-state/
-artifacts/
 release-assets/
 
 # Editors / OS
@@ -84,8 +78,4 @@ release-assets/
 Thumbs.db
 Desktop.ini
 
-# Generated Ansible inventory
-ansible/inventory/hosts.yml
 
-# Explicit Kubernetes admin credential staging file
-artifacts/kubeconfig

@@ -8,7 +8,7 @@ Run everything from the repository root in an **elevated PowerShell 7** session 
 
 | Step | Script | What it does |
 |---|---|---|
-| 1 | `.\powershell\Test-K8sLabReady.ps1` | Host preflight: `vmms` running and required tools installed (`git`, `vagrant`, `kubectl`, `wsl`). Exits 1 if any fail. A missing `kube-lab-net` switch or an unregistered box only produces a warning (`Deploy-K8sLab.ps1` creates the switch). It does not check the cluster or WSL's network access to the VMs. |
+| 1 | `.\powershell\Test-K8sLabReady.ps1` | Host preflight: `vmms` running and required tools installed (`git`, `vagrant`). Exits 1 if any fail. A missing `kube-lab-net` switch or an unregistered box only produces a warning (`Deploy-K8sLab.ps1` creates the switch). It does not check the cluster. |
 | 2 | `vagrant box add ubuntu2604-hyperv "<box URL>" --checksum <sha256> --checksum-type sha256` | Register the Ubuntu 26.04.1 box, downloaded from Azure Storage or built in the hyperv-packer-images repository (see [Getting the box](image-build.md)). |
 | 3 | `.\powershell\Deploy-K8sLab.ps1` | Does everything else in order (below). Add `-StopBeforeInit` to stop before `kubeadm init`. |
 | 4 | `kubectl get nodes -o wide` | Confirm all three nodes are `Ready`. Full checks: [Post-deployment validation](post-deployment-validation.md). |
@@ -21,10 +21,13 @@ You do not run these yourself, but this is the order they execute in:
 2. `vagrant up --provider=hyperv`: creates the three VMs on the Default Switch.
 3. `Add-K8sLabNic.ps1`: adds the second NIC on `kube-lab-net`.
 4. `vagrant provision --provision-with lab-net`: assigns the static `192.168.77.x` addresses (idempotent; retried up to three times).
-5. `Enable-K8sLabWslRouting.ps1`: starts the WSL distribution and enables IP forwarding on the WSL, Default Switch and `kube-lab-net` interfaces so Ansible in WSL can reach the VMs (idempotent).
-6. `New-K8sAnsibleInventory.ps1`: builds the Ansible inventory from `vagrant ssh-config` and copies each node's SSH key into WSL with mode 600.
-7. An Ansible connectivity check from WSL (`ansible all -m ping`). If this times out, WSL still cannot reach the Hyper-V switches; see [Prerequisites](prerequisites.md#wsl-must-be-able-to-reach-the-hyper-v-switches). Then the Ansible playbooks, in this order: `preflight`, `prerequisites`, `kubernetes-packages`, `install-node-tools`, `bootstrap-cluster`, `install-cni`, `install-metallb`, `install-metrics-server`, `install-local-path`, `install-traefik`, `validate-cluster`.
-8. Copies the kubeconfig to `~/.kube/config`.
+5. A node identity check: hostnames, product UUIDs and primary MACs must be unique.
+6. The `prepare-node` provisioner on every node: cgroup v2 check, swap off, kernel modules and sysctl, containerd, kubeadm/kubelet/kubectl (held), crictl, and etcdctl/etcdutl on `control1`. `-StopBeforeInit` ends here.
+7. `bootstrap-control-plane` on `control1` (`kubeadm init`), then `join-worker` on each worker with a fresh token.
+8. `install-addons` on `control1`: Calico, MetalLB, Metrics Server, local-path storage, Gateway API CRDs and Traefik (the lab manifests are uploaded first).
+9. `validate-cluster` on `control1`, then the kubeconfig is copied to `~/.kube/config`.
+
+The provisioners are the scripts in `vagrant/scripts/`, with versions from `lab.env`. Re-run one by hand with `cd vagrant; vagrant provision <node> --provision-with <name>`.
 
 ## Day to day
 
@@ -45,4 +48,4 @@ Good checkpoints to keep: `pre-cluster` (taken after `Deploy-K8sLab.ps1 -StopBef
 
 ## Which scripts need elevation
 
-All scripts in `powershell\` need an elevated session except `New-K8sAnsibleInventory.ps1`.
+All scripts in `powershell\` need an elevated session.

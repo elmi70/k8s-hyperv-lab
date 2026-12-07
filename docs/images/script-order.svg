@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1092 666" width="1092" height="666" role="img" aria-labelledby="t d">
 <title id="t">k8s-hyperv-lab script order</title>
-<desc id="d">The order to run the PowerShell scripts: Test-K8sLabReady, get the box (download from Azure Storage or build in the hyperv-packer-images repo), then Deploy-K8sLab, which runs the network, Vagrant, NIC, inventory and Ansible playbook steps, then verify with kubectl. Day-to-day scripts are listed below.</desc>
+<desc id="d">The order to run the PowerShell scripts: Test-K8sLabReady, get the box (download from Azure Storage or build in the hyperv-packer-images repo), then Deploy-K8sLab, which runs the network, Vagrant, NIC, node identity check and the Vagrant provisioners (prepare-node, bootstrap-control-plane, join-worker, install-addons, validate-cluster), then verify with kubectl. Day-to-day scripts are listed below.</desc>
 <style>
 .bg { fill: #0d1117; }
 .title { font: 700 20px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #f0f6fc; }
@@ -34,7 +34,7 @@
 <rect x="125" y="58" width="12" height="12" rx="3" fill="#bc8cff"/>
 <text class="legend" x="143" y="69">Deploy-K8sLab.ps1 steps</text>
 <rect x="332" y="58" width="12" height="12" rx="3" fill="#39c5bb"/>
-<text class="legend" x="350" y="69">Ansible playbooks (via Deploy)</text>
+<text class="legend" x="350" y="69">Provisioners (via Deploy)</text>
 <text class="legend" x="1062" y="69" text-anchor="end">scripts are in powershell\ (shown without .ps1)</text>
 <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
 <line class="flow" x1="270" y1="155.0" x2="294" y2="155.0" marker-end="url(#ah)"/>
@@ -106,36 +106,36 @@
 <rect class="glow pulse" x="294" y="270" width="240" height="110" rx="12" fill="#bc8cff" style="animation-delay:9.6s"/>
 <circle cx="318" cy="296" r="12" fill="#bc8cff"/>
 <text class="num" x="318" y="301" text-anchor="middle">7</text>
-<text class="h" x="338" y="301">New-K8sAnsibleInventory</text>
-<text class="s" x="310" y="334">vagrant ssh-config → hosts.yml</text>
-<text class="s" x="310" y="354">Ansible runs from WSL</text>
+<text class="h" x="338" y="301">Identity check</text>
+<text class="s" x="310" y="334">unique hostname, UUID, MAC</text>
+<text class="s" x="310" y="354">checked via vagrant ssh</text>
 </g>
 <g>
 <rect class="base" x="30" y="270" width="240" height="110" rx="12" stroke="#39c5bb"/>
 <rect class="glow pulse" x="30" y="270" width="240" height="110" rx="12" fill="#39c5bb" style="animation-delay:11.2s"/>
 <circle cx="54" cy="296" r="12" fill="#39c5bb"/>
 <text class="num" x="54" y="301" text-anchor="middle">8</text>
-<text class="h" x="74" y="301">Playbooks 1-4</text>
-<text class="s" x="46" y="334">preflight, prerequisites,</text>
-<text class="s" x="46" y="354">kubernetes-packages, node-tools</text>
+<text class="h" x="74" y="301">prepare-node</text>
+<text class="s" x="46" y="334">cgroup v2, swap, containerd,</text>
+<text class="s" x="46" y="354">kubeadm, crictl, etcdctl</text>
 </g>
 <g>
 <rect class="base" x="30" y="440" width="240" height="110" rx="12" stroke="#39c5bb"/>
 <rect class="glow pulse" x="30" y="440" width="240" height="110" rx="12" fill="#39c5bb" style="animation-delay:12.8s"/>
 <circle cx="54" cy="466" r="12" fill="#39c5bb"/>
 <text class="num" x="54" y="471" text-anchor="middle">9</text>
-<text class="h" x="74" y="471">Playbooks 5-7</text>
-<text class="s" x="46" y="504">bootstrap-cluster (init + join),</text>
-<text class="s" x="46" y="524">install-cni, install-metallb</text>
+<text class="h" x="74" y="471">Init + join</text>
+<text class="s" x="46" y="504">bootstrap-control-plane,</text>
+<text class="s" x="46" y="524">join-worker (x2)</text>
 </g>
 <g>
 <rect class="base" x="294" y="440" width="240" height="110" rx="12" stroke="#39c5bb"/>
 <rect class="glow pulse" x="294" y="440" width="240" height="110" rx="12" fill="#39c5bb" style="animation-delay:14.4s"/>
 <circle cx="318" cy="466" r="12" fill="#39c5bb"/>
 <text class="num" x="318" y="471" text-anchor="middle">10</text>
-<text class="h" x="338" y="471">Playbooks 8-11</text>
-<text class="s" x="310" y="504">metrics-server, local-path,</text>
-<text class="s" x="310" y="524">traefik, validate-cluster</text>
+<text class="h" x="338" y="471">Add-ons + validate</text>
+<text class="s" x="310" y="504">install-addons (all add-ons),</text>
+<text class="s" x="310" y="524">validate-cluster</text>
 </g>
 <g>
 <rect class="base" x="558" y="440" width="240" height="110" rx="12" stroke="#58a6ff"/>

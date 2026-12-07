@@ -1,6 +1,6 @@
 # Storage
 
-The lab installs [Rancher local-path-provisioner](https://github.com/rancher/local-path-provisioner) (version `local_path_provisioner_version` in `ansible/inventory/group_vars/all.yml`) and makes its `local-path` StorageClass the cluster default. PersistentVolumeClaims bind automatically, so you do not create PersistentVolumes by hand.
+The lab installs [Rancher local-path-provisioner](https://github.com/rancher/local-path-provisioner) (version `LOCAL_PATH_PROVISIONER_VERSION` in `lab.env`) and makes its `local-path` StorageClass the cluster default. PersistentVolumeClaims bind automatically, so you do not create PersistentVolumes by hand.
 
 ## How it behaves
 

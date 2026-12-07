@@ -3,7 +3,7 @@
 param()
 $checks = @()
 $checks += [pscustomobject]@{ Check = 'vmms'; Pass = ((Get-Service vmms -ErrorAction SilentlyContinue).Status -eq 'Running') }
-foreach ($cmd in 'git', 'vagrant', 'kubectl', 'wsl') {
+foreach ($cmd in 'git', 'vagrant') {
   $checks += [pscustomobject]@{ Check = $cmd; Pass = [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 }
 $checks | Format-Table -AutoSize

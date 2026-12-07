@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 600" width="1040" height="600" role="img" aria-labelledby="t d">
 <title id="t">k8s-hyperv-lab workflow</title>
-<desc id="d">Eleven steps from getting the Ubuntu 26.04.1 Hyper-V Vagrant box (built with Packer in a separate repo), through creating the lab network and VMs, configuring nodes with Ansible, to a validated three-node Kubernetes cluster.</desc>
+<desc id="d">Eleven steps from getting the Ubuntu 26.04.1 Hyper-V Vagrant box (built with Packer in a separate repo), through creating the lab network and VMs, provisioning nodes with Vagrant shell scripts, to a validated three-node Kubernetes cluster.</desc>
 <style>
 .bg { fill: #0d1117; }
 .title { font: 700 20px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #f0f6fc; }
@@ -105,9 +105,9 @@
 <rect class="glow pulse" x="285" y="270" width="220" height="110" rx="12" fill="#39c5bb" style="animation-delay:9.6s"/>
 <circle cx="309" cy="296" r="12" fill="#39c5bb"/>
 <text class="num" x="309" y="301" text-anchor="middle">7</text>
-<text class="h" x="329" y="301">Ansible inventory</text>
-<text class="s" x="301" y="334">vagrant ssh-config → hosts.yml</text>
-<text class="s" x="301" y="354">Ansible runs from WSL</text>
+<text class="h" x="329" y="301">Identity check</text>
+<text class="s" x="301" y="334">unique hostname, UUID, MAC</text>
+<text class="s" x="301" y="354">checked via vagrant ssh</text>
 </g>
 <g>
 <rect class="base" x="35" y="270" width="220" height="110" rx="12" stroke="#39c5bb"/>

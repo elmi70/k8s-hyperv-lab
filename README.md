@@ -1,10 +1,10 @@
 # k8s-hyperv-lab
 
-Automated 3-node Kubernetes 1.37 lab on Windows Hyper-V with a Packer-built Vagrant box, Ansible, kubeadm, Calico, MetalLB, Metrics Server, local-path storage, and Traefik Gateway API.
+Automated 3-node Kubernetes 1.37 lab on Windows Hyper-V with a Packer-built Vagrant box, Vagrant shell provisioning, kubeadm, Calico, MetalLB, Metrics Server, local-path storage, and Traefik Gateway API.
 
 ## How it works
 
-![Animated workflow: image build, Hyper-V infrastructure, node configuration, Kubernetes](docs/images/lab-workflow.svg)
+![Animated workflow: get the box, Hyper-V infrastructure, node provisioning, Kubernetes](docs/images/lab-workflow.svg)
 
 ## Architecture
 
@@ -16,7 +16,6 @@ flowchart TB
   BOX[Ubuntu 26.04.1 Hyper-V Vagrant box]
   VG[Vagrant]
   HV[Hyper-V]
-  AN[Ansible from WSL Ubuntu]
   WIN --> PS
   PS --> PK --> BOX --> VG
   PS --> VG --> HV
@@ -28,9 +27,6 @@ flowchart TB
   HV --> CP
   HV --> W1
   HV --> W2
-  AN --> CP
-  AN --> W1
-  AN --> W2
   CP --> K[kubeadm Kubernetes 1.37]
   W1 --> K
   W2 --> K
@@ -45,7 +41,7 @@ flowchart TB
 
 ## Kubernetes version
 
-The lab targets **Kubernetes 1.37**. Kubernetes packages are installed from the dedicated `pkgs.k8s.io/core:/stable:/v1.37/deb/` repository. The automation resolves the exact Debian package build for Kubernetes **1.37.1**, installs that same package version for `kubeadm`, `kubelet`, and `kubectl`, explicitly enables `kubelet`, and then holds all three packages to keep normal OS upgrades from changing Kubernetes versions. The kubeadm configuration pins the control plane to the same version. All component versions (Kubernetes, crictl, etcd tools, Calico, MetalLB, Metrics Server, local-path-provisioner, Gateway API, Traefik, Helm) and the pod/service CIDRs are defined once in [`ansible/inventory/group_vars/all.yml`](ansible/inventory/group_vars/all.yml); change them there. The Calico pool in `kubernetes/calico/installation.yaml` must match `pod_cidr`, and the CNI playbook fails early if it does not.
+The lab targets **Kubernetes 1.37**. Kubernetes packages are installed from the dedicated `pkgs.k8s.io/core:/stable:/v1.37/deb/` repository. The provisioning script resolves the exact Debian package build for Kubernetes **1.37.1**, installs that same package version for `kubeadm`, `kubelet`, and `kubectl`, explicitly enables `kubelet`, and then holds all three packages to keep normal OS upgrades from changing Kubernetes versions. The kubeadm configuration pins the control plane to the same version. All component versions (Kubernetes, crictl, etcd tools, Calico, MetalLB, Metrics Server, local-path-provisioner, Gateway API, Traefik, Helm) and the pod/service CIDRs are defined once in [`lab.env`](lab.env); change them there. The Calico pool in `kubernetes/calico/installation.yaml` must match `POD_CIDR` and `LAB_CIDR`, and `install-addons.sh` fails early if it does not.
 
 
 ### Node administration tools
@@ -54,7 +50,7 @@ The automated deployment also installs:
 
 - `crictl` **v1.37.0** on all three nodes, configured for the containerd CRI socket.
 - `etcdctl` and `etcdutl` **v3.7.3** on `control1` for etcd administration and recovery exercises.
-- A preflight check that requires the nodes to use **cgroup v2**.
+- A preflight check that requires the nodes to use **cgroup v2** and to have unique hostnames, product UUIDs and MAC addresses.
 - A runtime assertion that containerd reports `SystemdCgroup = true`.
 
 ## VM sizing
@@ -65,7 +61,7 @@ The automated deployment also installs:
 | `worker1` | Worker | 4 | 6 GiB |
 | `worker2` | Worker | 4 | 6 GiB |
 
-The default topology consumes 16 GiB of guest RAM, which leaves roughly half of a 32 GiB development laptop for Windows, WSL and tooling. Memory is fixed per VM (dynamic memory is disabled), so Hyper-V needs all of it free when the VMs boot; close memory-hungry apps first.
+The default topology consumes 16 GiB of guest RAM, which leaves roughly half of a 32 GiB development laptop for Windows and tooling. Memory is fixed per VM (dynamic memory is disabled), so Hyper-V needs all of it free when the VMs boot; close memory-hungry apps first.
 
 ### Low-memory laptops
 
@@ -77,14 +73,7 @@ $env:K8S_LAB_WORKER_MEMORY_MB  = "4096"   # default 6144 (12 GiB total with thes
 .\powershell\Deploy-K8sLab.ps1
 ```
 
-Set the same values in every session that runs `vagrant up`. Changing them for existing VMs requires recreating them (`Remove-K8sLab.ps1`, then `Deploy-K8sLab.ps1`). WSL 2 can also claim up to half of your RAM while Ansible runs; cap it by creating `%UserProfile%\.wslconfig` with:
-
-```ini
-[wsl2]
-memory=4GB
-```
-
-then run `wsl --shutdown` to apply it. These sizes are estimates for a lab, not measured minimums.
+Set the same values in every session that runs `vagrant up`. Changing them for existing VMs requires recreating them (`Remove-K8sLab.ps1`, then `Deploy-K8sLab.ps1`). These sizes are estimates for a lab, not measured minimums.
 
 ## Prerequisite checklist
 
@@ -99,11 +88,7 @@ then run `wsl --shutdown` to apply it. These sizes are estimates for a lab, not 
 - [ ] PowerShell 7 installed
 - [ ] Git installed
 - [ ] Vagrant installed
-- [ ] `kubectl` installed
-- [ ] WSL 2 installed
-- [ ] Ubuntu WSL distribution installed (default name `Ubuntu-26.04`; use `Deploy-K8sLab.ps1 -WslDistribution <name>` for another)
-- [ ] Ansible, Python 3 and SSH available inside WSL
-- [ ] WSL 2 can reach the Hyper-V switches. `Deploy-K8sLab.ps1` enables the required IP forwarding on the `vEthernet` interfaces itself (`powershell\Enable-K8sLabWslRouting.ps1`); see [WSL must be able to reach the Hyper-V switches](docs/prerequisites.md#wsl-must-be-able-to-reach-the-hyper-v-switches) if the Ansible connectivity check still times out
+- [ ] `kubectl` installed (optional; without it use `vagrant ssh control1`)
 
 Verify Hyper-V:
 
@@ -118,7 +103,7 @@ systeminfo | Select-String "hypervisor"
 Verify required commands:
 
 ```powershell
-$tools = @("git", "vagrant", "kubectl", "wsl")
+$tools = @("git", "vagrant", "kubectl")
 foreach ($tool in $tools) {
     Write-Host "`n=== $tool ===" -ForegroundColor Cyan
     Get-Command $tool -ErrorAction SilentlyContinue | Select-Object Name, Source
@@ -131,8 +116,6 @@ Verify versions:
 git --version
 vagrant --version
 kubectl version --client
-wsl --version
-wsl --list --verbose
 ```
 
 Install commonly missing tools with WinGet:
@@ -142,31 +125,11 @@ winget install --id Hashicorp.Vagrant -e
 winget install --id Kubernetes.kubectl -e
 ```
 
-### WSL Ubuntu
-
-- [ ] Python 3 available
-- [ ] SSH client available
-- [ ] Ansible available
-
-```bash
-for tool in ansible python3 ssh; do
-    printf "%-10s " "$tool"
-    command -v "$tool" || echo "MISSING"
-done
-```
-
-If Ansible is missing:
-
-```bash
-sudo apt update
-sudo apt install -y ansible
-```
-
 See [Prerequisites](docs/prerequisites.md) for the full setup and troubleshooting guide.
 
 ## Deployment experience
 
-Normal deployment is started from a single **elevated PowerShell 7** terminal (`pwsh`, not Windows PowerShell 5.1) on Windows, with the repository in a path that has no spaces and is not in OneDrive (see [Prerequisites](docs/prerequisites.md)). You do **not** need to enter WSL manually during deployment. `Deploy-K8sLab.ps1` invokes the configured `Ubuntu-26.04` WSL distribution and runs Ansible from there automatically.
+Normal deployment is started from a single **elevated PowerShell 7** terminal (`pwsh`, not Windows PowerShell 5.1) on Windows, with the repository in a path that has no spaces and is not in OneDrive (see [Prerequisites](docs/prerequisites.md)). Nothing else is needed on the host: `Deploy-K8sLab.ps1` drives Vagrant, and Vagrant runs the provisioning scripts on the VMs over SSH.
 
 ## Quick start
 
@@ -186,7 +149,7 @@ vagrant box list
 .\powershell\Deploy-K8sLab.ps1
 ```
 
-The orchestrator creates the lab network (`kube-lab-net`, 192.168.77.0/24), starts the VMs, attaches each VM's second NIC and assigns its static lab IP, discovers SSH connection details from `vagrant ssh-config`, generates the Ansible inventory, configures all nodes, initializes kubeadm, joins workers, installs Calico, MetalLB, Metrics Server, local-path storage, Gateway API CRDs and Traefik, exports kubeconfig, and validates node readiness.
+The orchestrator creates the lab network (`kube-lab-net`, 192.168.77.0/24), starts the VMs, attaches each VM's second NIC and assigns its static lab IP, prepares all nodes (containerd, kubeadm, crictl, etcd tools), initializes kubeadm, joins workers, installs Calico, MetalLB, Metrics Server, local-path storage, Gateway API CRDs and Traefik, copies the kubeconfig to the host, and validates the cluster.
 
 Each VM has two NICs: the Hyper-V Default Switch (DHCP, used by Vagrant/SSH) and `kube-lab-net` (static `192.168.77.11-13`, used for Kubernetes). See [Networking](docs/networking.md).
 
@@ -226,7 +189,7 @@ For the complete layer-by-layer acceptance runbook, including north-south traffi
 
 ## CI
 
-GitHub Actions uses `ubuntu-latest` only for source validation through `.github/workflows/validate.yml` (yamllint, Ansible syntax, template rendering, shellcheck, Vagrantfile syntax, actionlint and PSScriptAnalyzer). It never builds the box or creates VMs. Building and publishing the Hyper-V Vagrant box is done in the [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) repository. See [GitHub validation (CI)](docs/ci.md) for details.
+GitHub Actions uses `ubuntu-latest` only for source validation through `.github/workflows/validate.yml` (yamllint, `lab.env` format, shellcheck, Vagrantfile syntax, actionlint and PSScriptAnalyzer). It never builds the box or creates VMs. Building and publishing the Hyper-V Vagrant box is done in the [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) repository. See [GitHub validation (CI)](docs/ci.md) for details.
 
 ## Documentation
 
@@ -248,23 +211,20 @@ GitHub Actions uses `ubuntu-latest` only for source validation through `.github/
 ```text
 k8s-hyperv-lab/
 ├── .github/workflows/validate.yml
-├── ansible/
-│   ├── inventory/          # group_vars/all.yml: versions and CIDRs
-│   ├── playbooks/
-│   └── templates/
 ├── docs/
 │   └── images/
-├── kubernetes/
+├── kubernetes/        # Calico, MetalLB and Traefik manifests
 │   ├── calico/
 │   ├── metallb/
 │   └── traefik/
 ├── powershell/
 ├── vagrant/
-│   └── scripts/
+│   └── scripts/           # provisioning scripts run on the VMs
 ├── .gitattributes
 ├── .gitignore
 ├── .yamllint.yml
 ├── LICENSE
+├── lab.env                 # versions and CIDRs (single source of truth)
 ├── PSScriptAnalyzerSettings.psd1
 └── README.md
 ```
@@ -273,9 +233,9 @@ k8s-hyperv-lab/
 
 ### Kubeconfig and bootstrap-token security
 
-`kubeadm init` creates `admin.conf`, which grants cluster-admin access. The deployment copies this credential to the local `artifacts/kubeconfig` staging path and then to the Windows user's `~/.kube/config`. The deployment overwrites `~/.kube/config`; if that file already exists and differs, it is first backed up as `~/.kube/config.bak-<timestamp>` (merge any other cluster contexts back yourself). **Never commit, publish, or share either file.** Both locations are local credentials and are excluded by `.gitignore`.
+`kubeadm init` creates `admin.conf`, which grants cluster-admin access. The deployment copies this credential to the Windows user's `~/.kube/config`. The deployment overwrites `~/.kube/config`; if that file already exists and differs, it is first backed up as `~/.kube/config.bak-<timestamp>` (merge any other cluster contexts back yourself). **Never commit, publish, or share that file.**
 
-The worker join command contains a kubeadm bootstrap token. The automation keeps the join command only in transient Ansible variables while workers are joining; it is not written to the repository.
+The worker join command contains a kubeadm bootstrap token. Deploy-K8sLab.ps1 passes the join command to the workers through a session-only environment variable (`K8S_LAB_JOIN_COMMAND`) that is removed afterwards; it is not written to the repository. The token expires after 24 hours.
 
 
 Generated images, kubeconfigs, private keys, environment files, Vagrant state, Packer output, PowerShell transcripts and other local secrets are excluded from Git. Review `git status`, `git status --ignored`, and suspicious secret-like strings before every public release.
