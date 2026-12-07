@@ -1,11 +1,5 @@
-# Packer
-packer/output/
-packer/output-*/
-packer_cache/
-.packer.d/
 *.box
 crash.log
-packer-debug.log
 
 # Vagrant
 .vagrant/
