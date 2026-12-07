@@ -5,10 +5,7 @@
 Use `Get-Command <tool>` first. For commonly missing tools:
 
 ```powershell
-winget install --id Hashicorp.Packer -e
-winget install --id Microsoft.OSCDIMG -e
 winget install --id Hashicorp.Vagrant -e
-winget install --id GitHub.cli -e
 winget install --id Kubernetes.kubectl -e
 ```
 
@@ -55,7 +52,7 @@ That is Vagrant's default SMB synced folder. The Vagrantfile disables it (`synce
 
 ## Box check fails or the box is missing
 
-`Deploy-K8sLab.ps1` requires the `ubuntu2604-hyperv` box. Build it with `.\powershell\Publish-K8sBoxRelease.ps1 -Build -Register` or follow [Image build](image-build.md). To use a box registered under another name, set `K8S_LAB_BOX` (read by the Vagrantfile) and skip the name check:
+`Deploy-K8sLab.ps1` requires the `ubuntu2604-hyperv` box. Download or build it as described in [Getting the box](image-build.md). To use a box registered under another name, set `K8S_LAB_BOX` (read by the Vagrantfile) and skip the name check:
 
 ```powershell
 $env:K8S_LAB_BOX = 'my-box-name'
@@ -70,17 +67,9 @@ The playbooks retry apt and download tasks five times. If a task still fails, ch
 
 You are probably in Windows PowerShell 5.1 (`powershell.exe`). Open an elevated **PowerShell 7** window (`pwsh`) instead. If PowerShell 7 shows a "Security warning: Run only scripts that you trust" prompt, run `Get-ChildItem -Recurse -Filter *.ps1 | Unblock-File` once. See [Prerequisites](prerequisites.md#powershell-7-and-script-execution).
 
-## `packer build` fails with `could not find a supported CD ISO creation command`
-
-Install `oscdimg` (`winget install --id Microsoft.OSCDIMG -e`) and open a new terminal. See [Image build](image-build.md#requirements-for-the-build).
-
-## `packer build` waits at `Waiting for SSH to become available...`
-
-Hyper-V never learned the guest IP, or the installed system has no network. The autoinstall installs `linux-cloud-tools-virtual` (Hyper-V KVP daemon) and sets DHCP on `e*` NICs to prevent this; if you changed `packer/autoinstall/user-data`, check both are still there. Open the VM console in Hyper-V Manager and run `ip -br a`. Stop the build with Ctrl+C once; Packer deletes the VM.
-
 ## `vagrant box add` fails: `bad URI(is not URI?)` or `Couldn't open file`
 
-`bad URI` means the path contains spaces (for example `OneDrive - Company`); use a path without spaces. `Couldn't open file` means the `.box` is not there: the build did not finish, or the repository was moved (the git-ignored `packer\output` does not move with it).
+`bad URI` means the path contains spaces (for example `OneDrive - Company`); use a path without spaces. `Couldn't open file` means the local `.box` path is wrong or the file is missing. Packer build problems (`oscdimg`, `Waiting for SSH`) are covered in the [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) build docs.
 
 ## `vagrant up` fails: `Unable to allocate ... MB of RAM` (0x800705AA)
 
@@ -97,10 +86,6 @@ See [Networking](networking.md): the lab netplan id must sort before the box's c
 ## Ansible connectivity check fails: `ssh: connect to host 172.24.x.x port 22: Connection timed out`
 
 The VMs are running but WSL 2 cannot reach the Hyper-V switches. `Deploy-K8sLab.ps1` normally enables IP forwarding on the `vEthernet` interfaces itself (`powershell\Enable-K8sLabWslRouting.ps1`). If you still see the timeout, run that script from an elevated PowerShell 7 window and check that all three interfaces report forwarding enabled; see [Prerequisites](prerequisites.md#wsl-must-be-able-to-reach-the-hyper-v-switches).
-
-## Publishing the box fails: "Box is 2.xx GiB; GitHub Releases allows files under 2 GiB"
-
-The box is about 2.6 GiB, over the limit. Host it in an Azure Storage account instead; see [Image build](image-build.md#box-size-and-where-to-host-it).
 
 ## Layered diagnosis
 

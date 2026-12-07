@@ -2,7 +2,7 @@
 ```mermaid
 flowchart TB
  PS[PowerShell] --> HV[Hyper-V]
- PK[Packer] --> BOX[Ubuntu 26.04.1 box] --> VG[Vagrant] --> HV
+ PK[Packer in hyperv-packer-images] --> BOX[Ubuntu 26.04.1 box] --> VG[Vagrant] --> HV
  AN[Ansible from WSL] --> CP[control1]
  AN --> W1[worker1]
  AN --> W2[worker2]

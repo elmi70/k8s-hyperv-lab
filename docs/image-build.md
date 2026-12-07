@@ -1,100 +1,59 @@
-# Image build
+# Getting the box
 
-## Why we build our own box
+The lab deploys from a Vagrant box named `ubuntu2604-hyperv` (Ubuntu 26.04.1 LTS, Hyper-V generation 2). Boxes are **not built in this repository**: they live in the separate [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) repository (private), which holds the Packer templates, the build and troubleshooting docs, and the script that publishes boxes to an Azure Storage account. Use whichever of the two options below suits you.
 
-Most Hyper-V Vagrant labs pull a ready-made box from the public Vagrant registry (HCP Vagrant, formerly Vagrant Cloud). HashiCorp is retiring that hosted service:
+We build our own box instead of pulling one from a public registry because HashiCorp is retiring HCP Vagrant (end of operations 2026-12-31); the reasoning is in that repository's `docs/image-build.md`.
 
-| Milestone | Date |
-|---|---|
-| End of new box/registry creation | 2026-10-01 |
-| End of support and maintenance | 2026-11-02 |
-| End of operations | 2026-12-31 |
+## Option 1: download the published box
 
-The Vagrant CLI and Packer stay available as community tools, and boxes can still be built locally. Only the hosted registry goes away, and anyone who wants to share boxes must host them elsewhere. A lab that does `config.vm.box = "someone/some-box"` therefore depends on a box that may stop downloading once the registry shuts down. I have not checked what happens to existing public box downloads after the shutdown date, so treat that as a risk, not a certainty.
-
-This repository avoids that dependency:
-
-- **No registry dependency.** Packer builds the box locally from the official Ubuntu ISO, and `vagrant box add` registers it from a file. Nothing is fetched from HCP Vagrant.
-- **Self-hosted distribution.** Finished boxes are published to GitHub Releases with a `SHA256SUMS` file (see [GitHub validation and releases](github-releases.md)), which is the customer-hosted option HashiCorp points to.
-- **Pinned and verifiable.** The ISO URL and SHA-256 are pinned in the Packer template, so every build starts from a known Ubuntu 26.04.1 LTS image.
-- **Fits the lab.** Generation 2 VM with Secure Boot, our own user setup, and a base image containing only what Vagrant needs. Kubernetes is configured later by Ansible.
-
-Source: HashiCorp's HCP Vagrant deprecation notice.
-
-## Build steps
-
-```mermaid
-flowchart LR
- ISO[Ubuntu 26.04.1 LTS ISO] --> P[Packer] --> B[ubuntu-26.04.1-hyperv.box] --> L[Vagrant box cache]
- B -. optional .-> G[GitHub Release]
-```
-Generated `.box` files are excluded from Git.
-
-Build and register the box manually (elevated PowerShell 7):
+The box is about 2.6 GiB, over GitHub Releases' 2 GiB per-file limit, so it is hosted in an Azure Storage account. Get the URL and the SHA-256 from the image repository's release notes or from `SHA256SUMS` next to the box, then register it:
 
 ```powershell
-cd packer
+vagrant box add ubuntu2604-hyperv "<box URL>" --checksum <sha256> --checksum-type sha256
+vagrant box list
+```
+
+If the container is private, the URL is a time-limited SAS link; keep the quotes (it contains `&`) and do not commit it.
+
+## Option 2: build it yourself
+
+Clone the image repository (outside OneDrive, in a path without spaces), then follow its README. In short, from an elevated PowerShell 7 window (needs `packer` and `oscdimg`):
+
+```powershell
+cd hyperv-packer-images\images\ubuntu-26.04
 packer init .
-packer fmt -check -recursive .
-packer validate .
 packer build -force .
 vagrant box add ubuntu2604-hyperv .\output\ubuntu-26.04.1-hyperv.box
 ```
 
-`-force` overwrites a previous build in `output\`. The build needs an elevated PowerShell session.
+A build takes roughly 7 to 8 minutes once the ISO is cached.
 
-Maintainers can instead build, publish to a GitHub Release and register in one step (needs `gh auth login` and write access to the repository):
+## Using a different box name
 
-```powershell
-.\powershell\Publish-K8sBoxRelease.ps1 -Build -Register
-```
-
-GitHub Releases limits each file to 2 GiB, and the publish script refuses larger boxes; the box is about 2.6 GiB, so see [Box size and where to host it](#box-size-and-where-to-host-it).
-
-The Packer build attaches to the Hyper-V `Default Switch` (variable `hyperv_switch_name`) for DHCP and internet during the install. The lab's static network is configured later, at deploy time; see [Networking](networking.md).
-
-## Requirements for the build
-
-- An **elevated PowerShell 7** session with Hyper-V enabled.
-- `packer` and `oscdimg` on `PATH` (`winget install --id Hashicorp.Packer -e` and `winget install --id Microsoft.OSCDIMG -e`). Packer builds the autoinstall seed ISO (`user-data`, `meta-data`, volume label `cidata`) with an external tool, and `oscdimg` is the one it can use on Windows. Without it the build stops after about 30 seconds with `could not find a supported CD ISO creation command`. Open a new terminal after installing so `PATH` updates.
-- The repository in a path without spaces and outside OneDrive (see [Prerequisites](prerequisites.md)).
-
-A successful build takes roughly 7 minutes once the ISO is cached in `packer\packer_cache`.
-
-## What the autoinstall configures
-
-`packer/autoinstall/user-data` installs Ubuntu unattended and sets two things that the build depends on:
-
-- **`linux-cloud-tools-virtual`** (in `packages`): provides the Hyper-V KVP daemon. Packer's `hyperv-iso` builder, and later Vagrant, learn the guest IP through Hyper-V integration services. Without the daemon the VM boots and runs SSH but Hyper-V never reports an IP, and `packer build` waits at `Waiting for SSH to become available...` until the 60-minute timeout.
-- **An explicit `network:` block** that enables DHCP on any NIC named `e*`. The installer boots with `net.ifnames=0` (see `boot_command` in `ubuntu-26.04.pkr.hcl`) but the installed system does not, so a generated config for `eth0` can miss the NIC after the first reboot. This catch-all rule also matches the second NIC added at deploy time; see [Networking](networking.md) for how the static lab address takes precedence.
-
-## Box size and where to host it
-
-The box built from this template is about **2.6 GiB** (2,815,494,777 bytes). GitHub Releases allows each file only under 2 GiB, and `Publish-K8sBoxRelease.ps1` refuses anything larger, so the box cannot be published as a GitHub Release. The image is deliberately **not** trimmed: shrinking it below the limit meant removing packages from the base image (snap, firmware, kdump, the swap file), and it only reached 2.34 GiB with them removed.
-
-Host the box in an Azure Storage account (Blob Storage) instead. The commands below are generic and have not been tested against a storage account; replace the placeholders.
-
-Upload from the machine that built the box (needs the Azure CLI and `az login`):
+Set `K8S_LAB_BOX` (read by the Vagrantfile) and skip the name check:
 
 ```powershell
-az storage blob upload --account-name <account> --container-name <container> `
-  --name ubuntu-26.04.1-hyperv.box --file .\packer\output\ubuntu-26.04.1-hyperv.box --auth-mode login
-(Get-FileHash .\packer\output\ubuntu-26.04.1-hyperv.box -Algorithm SHA256).Hash.ToLower()   # publish this checksum
+$env:K8S_LAB_BOX = 'my-box-name'
+.\powershell\Deploy-K8sLab.ps1 -SkipBoxCheck
 ```
 
-Everyone else registers the box straight from the blob URL; Vagrant downloads it over HTTPS and verifies the checksum:
+## What the lab relies on in the box
 
-```powershell
-vagrant box add ubuntu2604-hyperv "https://<account>.blob.core.windows.net/<container>/ubuntu-26.04.1-hyperv.box" --checksum <sha256> --checksum-type sha256
-```
+The lab assumes the details in the image repository's [image contract](https://github.com/elmi70/hyperv-packer-images/blob/main/docs/image-contract.md). The important ones:
 
-Anonymous download works only if the container allows public read access; many Azure tenants block that. Otherwise use a time-limited SAS URL (keep the quotes, because the URL contains `&`). Do not put a SAS token or account key in the repository.
+- The `vagrant` user with Vagrant's insecure keys (the Vagrantfile sets `insert_key = false`), and passwordless sudo.
+- The Hyper-V KVP daemon, so Vagrant can learn each VM's IP from Hyper-V.
+- A catch-all DHCP netplan rule with id `all-en`. The lab's static-address file therefore uses the id `a0-k8slab` so it sorts first; see [Networking](networking.md).
+- No Kubernetes software: Ansible installs everything after the VMs exist.
 
-## Troubleshooting the build
+If you change any of these in the image, update the lab as well, and note the box version you tested with.
+
+## Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
-| `could not find a supported CD ISO creation command` | `oscdimg` is not installed or not on `PATH`. |
-| Stuck at `Waiting for SSH to become available...` | Guest has no IP or does not report it. Check that `linux-cloud-tools-virtual` is in `user-data`, open the VM console in Hyper-V Manager and look at `ip -br a`. |
-| `vagrant box add` fails with `bad URI(is not URI?)` | The path contains spaces (for example under `OneDrive - Company`). Use a path without spaces. |
-| `vagrant box add` says `Couldn't open file ...` | The `.box` is not at that path; the build did not finish or the repository was moved. |
+| `vagrant box add` fails with `bad URI(is not URI?)` | The path to a local `.box` contains spaces (for example `OneDrive - Company`). Use a path without spaces. |
+| `vagrant box add` says `Couldn't open file ...` | The `.box` is not at that path; the build did not finish or the repository was moved (the git-ignored `output\` folder does not move with it). |
+| `Deploy-K8sLab.ps1` says the box is missing | The box is not registered under that name; check `vagrant box list`. |
+
+Build-side problems (`oscdimg`, `Waiting for SSH`, elevation) are covered in the image repository's [build docs](https://github.com/elmi70/hyperv-packer-images/blob/main/docs/image-build.md).

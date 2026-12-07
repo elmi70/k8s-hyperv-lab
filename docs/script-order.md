@@ -8,9 +8,8 @@ Run everything from the repository root in an **elevated PowerShell 7** session 
 
 | Step | Script | What it does |
 |---|---|---|
-| 1 | `.\powershell\Test-K8sLabReady.ps1` | Host preflight: `vmms` running and required tools installed (`git`, `packer`, `vagrant`, `kubectl`, `wsl`). Exits 1 if any fail. A missing `gh`, `oscdimg` or `kube-lab-net` switch only produces a warning (`gh` is needed just for box releases, `oscdimg` just for building the box locally, and `Deploy-K8sLab.ps1` creates the switch). It does not check the cluster or WSL's network access to the VMs. |
-| 2 | Get the box: `packer build -force .` then `vagrant box add ubuntu2604-hyperv ...`, or `gh release download` | Build the Ubuntu 26.04.1 box locally (commands in [Image build](image-build.md)), or download a published one ([GitHub validation and releases](github-releases.md)), then register it with Vagrant. No GitHub access is needed to build. |
-| 2b (optional) | `.\powershell\Publish-K8sBoxRelease.ps1 -Build -Register` | Maintainers only: builds the box, publishes it to a GitHub Release (needs `gh auth login` and write access to the repository) and registers it with Vagrant. |
+| 1 | `.\powershell\Test-K8sLabReady.ps1` | Host preflight: `vmms` running and required tools installed (`git`, `vagrant`, `kubectl`, `wsl`). Exits 1 if any fail. A missing `kube-lab-net` switch or an unregistered box only produces a warning (`Deploy-K8sLab.ps1` creates the switch). It does not check the cluster or WSL's network access to the VMs. |
+| 2 | `vagrant box add ubuntu2604-hyperv "<box URL>" --checksum <sha256> --checksum-type sha256` | Register the Ubuntu 26.04.1 box, downloaded from Azure Storage or built in the hyperv-packer-images repository (see [Getting the box](image-build.md)). |
 | 3 | `.\powershell\Deploy-K8sLab.ps1` | Does everything else in order (below). Add `-StopBeforeInit` to stop before `kubeadm init`. |
 | 4 | `kubectl get nodes -o wide` | Confirm all three nodes are `Ready`. Full checks: [Post-deployment validation](post-deployment-validation.md). |
 
@@ -46,4 +45,4 @@ Good checkpoints to keep: `pre-cluster` (taken after `Deploy-K8sLab.ps1 -StopBef
 
 ## Which scripts need elevation
 
-All scripts in `powershell\` need an elevated session except `Publish-K8sBoxRelease.ps1` (only with `-Build`) and `New-K8sAnsibleInventory.ps1`.
+All scripts in `powershell\` need an elevated session except `New-K8sAnsibleInventory.ps1`.

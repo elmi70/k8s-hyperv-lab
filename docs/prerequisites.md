@@ -2,9 +2,9 @@
 
 ## Where to clone the repository
 
-Clone to a plain local path such as `C:\labs\k8s-hyperv-lab` or `C:\src\k8s-hyperv-lab`, **not** into OneDrive or another synced folder. The Packer build writes a multi-gigabyte `.box` and a build disk under `packer\output`, and Vagrant keeps state in `vagrant\.vagrant`; cloud sync can slow or interfere with both.
+Clone to a plain local path such as `C:\labs\k8s-hyperv-lab` or `C:\src\k8s-hyperv-lab`, **not** into OneDrive or another synced folder. Vagrant keeps state in `vagrant\.vagrant` and the VM disks are large; cloud sync can slow or interfere with both.
 
-**Avoid spaces in the path.** A path such as `C:\Users\you\OneDrive - Company\Desktop\k8s-hyperv-lab` makes `vagrant box add` fail with `bad URI(is not URI?)`, and spaces also cause quoting problems in the scripts. Moving the repository does not move the git-ignored `packer\output\*.box`; rebuild the box or copy it across.
+**Avoid spaces in the path.** A path such as `C:\Users\you\OneDrive - Company\Desktop\k8s-hyperv-lab` makes `vagrant box add` fail with `bad URI(is not URI?)`, and spaces also cause quoting problems in the scripts. A registered box lives in your user profile (`%UserProfile%\.vagrant.d`), so moving the repository does not affect it.
 
 ## PowerShell 7 and script execution
 
@@ -19,7 +19,7 @@ Get-ChildItem -Recurse -Filter *.ps1 | Unblock-File
 ## Resources
 
 - **RAM:** the three VMs use 16 GiB by default (see the sizing table in the README). If your free memory is lower, shrink them with `K8S_LAB_CONTROL_MEMORY_MB` and `K8S_LAB_WORKER_MEMORY_MB`; see "Low-memory laptops" in the README. Check free memory with `systeminfo | Select-String "Memory"`.
-- **Disk:** the Packer image disk is 32 GiB, and the VMs and checkpoints add more. Leave well over 100 GB free (this is a rough estimate, not a measured figure).
+- **Disk:** each VM disk is 32 GiB, and the VMs and checkpoints add more. Leave well over 100 GB free (this is a rough estimate, not a measured figure).
 
 ## Hyper-V
 
@@ -57,7 +57,7 @@ Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All
 ## Windows tools
 
 ```powershell
-$tools = @("git", "gh", "packer", "oscdimg", "vagrant", "kubectl", "wsl")
+$tools = @("git", "vagrant", "kubectl", "wsl")
 foreach ($tool in $tools) {
   Write-Host "`n=== $tool ===" -ForegroundColor Cyan
   Get-Command $tool -ErrorAction SilentlyContinue | Select-Object Name, Source
@@ -67,21 +67,16 @@ foreach ($tool in $tools) {
 Install commonly missing tools:
 
 ```powershell
-winget install --id Hashicorp.Packer -e
-winget install --id Microsoft.OSCDIMG -e
 winget install --id Hashicorp.Vagrant -e
-winget install --id GitHub.cli -e
 winget install --id Kubernetes.kubectl -e
 ```
 
-`oscdimg` is only needed to build the box locally. Packer calls it to create the small ISO that carries the Ubuntu autoinstall files (`user-data`, `meta-data`); without it `packer build` fails with "could not find a supported CD ISO creation command". Open a new terminal after installing so PATH updates.
+Packer and `oscdimg` are only needed if you build the box yourself, which happens in the separate [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) repository (see [Getting the box](image-build.md)). Open a new terminal after installing so PATH updates.
 
 Verify:
 
 ```powershell
 git --version
-gh --version
-packer --version
 vagrant --version
 kubectl version --client
 wsl --version
@@ -131,12 +126,3 @@ Windows or WSL may reset the setting on restart; every deploy re-applies it, and
 ### Optional: cap WSL memory
 
 WSL 2 can claim up to half of your RAM while Ansible runs. See "Low-memory laptops" in the README for a `.wslconfig` example.
-
-## GitHub
-
-The GitHub CLI is only needed to publish or download box releases (see [GitHub validation and releases](github-releases.md)); deploying the lab does not use it.
-
-```powershell
-gh auth login
-gh auth status
-```

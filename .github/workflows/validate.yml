@@ -11,17 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: hashicorp/setup-packer@v3
-        with: { version: latest }
-      - name: Packer init
-        working-directory: packer
-        run: packer init .
-      - name: Packer format
-        working-directory: packer
-        run: packer fmt -check -recursive .
-      - name: Packer validate
-        working-directory: packer
-        run: packer validate .
       - name: Install validation tools
         run: python -m pip install ansible-core yamllint shellcheck-py actionlint-py
       - name: YAML lint
@@ -46,7 +35,7 @@ jobs:
           cat "${RUNNER_TEMP}/kubeadm-config.yaml"
           yamllint -d relaxed "${RUNNER_TEMP}/kubeadm-config.yaml"
       - name: Shell script lint
-        run: shellcheck vagrant/scripts/*.sh packer/scripts/*.sh
+        run: shellcheck vagrant/scripts/*.sh
       - name: Vagrantfile syntax
         run: ruby -c vagrant/Vagrantfile
       - name: Workflow lint

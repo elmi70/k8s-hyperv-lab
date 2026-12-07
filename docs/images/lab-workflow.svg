@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 600" width="1040" height="600" role="img" aria-labelledby="t d">
 <title id="t">k8s-hyperv-lab workflow</title>
-<desc id="d">Eleven steps from building the Ubuntu 26.04.1 Hyper-V Vagrant box with Packer, through creating the lab network and VMs, configuring nodes with Ansible, to a validated three-node Kubernetes cluster.</desc>
+<desc id="d">Eleven steps from getting the Ubuntu 26.04.1 Hyper-V Vagrant box (built with Packer in a separate repo), through creating the lab network and VMs, configuring nodes with Ansible, to a validated three-node Kubernetes cluster.</desc>
 <style>
 .bg { fill: #0d1117; }
 .title { font: 700 20px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #f0f6fc; }
@@ -51,7 +51,7 @@
 <rect class="glow pulse" x="35" y="100" width="220" height="110" rx="12" fill="#58a6ff" style="animation-delay:0.0s"/>
 <circle cx="59" cy="126" r="12" fill="#58a6ff"/>
 <text class="num" x="59" y="131" text-anchor="middle">1</text>
-<text class="h" x="79" y="131">Packer build</text>
+<text class="h" x="79" y="131">Get the box</text>
 <text class="s" x="51" y="164">26.04.1 ISO → autoinstall</text>
 <text class="s" x="51" y="184">→ Hyper-V Vagrant .box</text>
 </g>
@@ -61,8 +61,8 @@
 <circle cx="309" cy="126" r="12" fill="#58a6ff"/>
 <text class="num" x="309" y="131" text-anchor="middle">2</text>
 <text class="h" x="329" y="131">Publish (optional)</text>
-<text class="s" x="301" y="164">gh release: .box + SHA256SUMS</text>
-<text class="s" x="301" y="184">Publish-K8sBoxRelease.ps1</text>
+<text class="s" x="301" y="164">from Azure Storage + SHA256SUMS</text>
+<text class="s" x="301" y="184">or build in hyperv-packer-images</text>
 </g>
 <g>
 <rect class="base" x="535" y="100" width="220" height="110" rx="12" stroke="#58a6ff"/>

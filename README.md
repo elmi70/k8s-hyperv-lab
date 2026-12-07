@@ -1,6 +1,6 @@
 # k8s-hyperv-lab
 
-Automated 3-node Kubernetes 1.37 lab on Windows Hyper-V with Packer, Vagrant, Ansible, kubeadm, Calico, MetalLB, Metrics Server, local-path storage, and Traefik Gateway API.
+Automated 3-node Kubernetes 1.37 lab on Windows Hyper-V with a Packer-built Vagrant box, Ansible, kubeadm, Calico, MetalLB, Metrics Server, local-path storage, and Traefik Gateway API.
 
 ## How it works
 
@@ -12,7 +12,7 @@ Automated 3-node Kubernetes 1.37 lab on Windows Hyper-V with Packer, Vagrant, An
 flowchart TB
   WIN[Windows 11 Enterprise / Pro]
   PS[PowerShell 7 orchestration]
-  PK[Packer]
+  PK[Packer<br/>hyperv-packer-images repo]
   BOX[Ubuntu 26.04.1 Hyper-V Vagrant box]
   VG[Vagrant]
   HV[Hyper-V]
@@ -98,10 +98,7 @@ then run `wsl --shutdown` to apply it. These sizes are estimates for a lab, not 
 - [ ] `Get-VMSwitch` succeeds
 - [ ] PowerShell 7 installed
 - [ ] Git installed
-- [ ] Packer installed
-- [ ] `oscdimg` installed (only needed to build the box locally; Packer uses it to create the autoinstall seed ISO)
 - [ ] Vagrant installed
-- [ ] GitHub CLI (`gh`) installed (only needed to publish or download box releases)
 - [ ] `kubectl` installed
 - [ ] WSL 2 installed
 - [ ] Ubuntu WSL distribution installed (default name `Ubuntu-26.04`; use `Deploy-K8sLab.ps1 -WslDistribution <name>` for another)
@@ -121,7 +118,7 @@ systeminfo | Select-String "hypervisor"
 Verify required commands:
 
 ```powershell
-$tools = @("git", "gh", "packer", "oscdimg", "vagrant", "kubectl", "wsl")
+$tools = @("git", "vagrant", "kubectl", "wsl")
 foreach ($tool in $tools) {
     Write-Host "`n=== $tool ===" -ForegroundColor Cyan
     Get-Command $tool -ErrorAction SilentlyContinue | Select-Object Name, Source
@@ -132,8 +129,6 @@ Verify versions:
 
 ```powershell
 git --version
-gh --version
-packer --version
 vagrant --version
 kubectl version --client
 wsl --version
@@ -143,10 +138,7 @@ wsl --list --verbose
 Install commonly missing tools with WinGet:
 
 ```powershell
-winget install --id Hashicorp.Packer -e
-winget install --id Microsoft.OSCDIMG -e
 winget install --id Hashicorp.Vagrant -e
-winget install --id GitHub.cli -e
 winget install --id Kubernetes.kubectl -e
 ```
 
@@ -179,19 +171,14 @@ Normal deployment is started from a single **elevated PowerShell 7** terminal (`
 ## Quick start
 
 1. Complete the prerequisite checklist above. Optionally run `.\powershell\Test-K8sLabReady.ps1` (elevated) to check the host.
-2. Build and register the pinned Ubuntu 26.04.1 LTS box (we build our own instead of using a public registry box because HCP Vagrant is being retired; see [Why we build our own box](docs/image-build.md#why-we-build-our-own-box)):
+2. Register the pinned Ubuntu 26.04.1 LTS box `ubuntu2604-hyperv`. Boxes are built in the separate [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) repository (we build our own instead of using a public registry box because HCP Vagrant is being retired) and hosted in an Azure Storage account, because the box is about 2.6 GiB, over GitHub's 2 GiB per-file release limit. Download it with the URL and checksum from that repository, or build it there:
 
 ```powershell
-cd packer
-packer init .
-packer fmt -check -recursive .
-packer validate .
-packer build -force .
-vagrant box add ubuntu2604-hyperv .\output\ubuntu-26.04.1-hyperv.box
-cd ..
+vagrant box add ubuntu2604-hyperv "<box URL>" --checksum <sha256> --checksum-type sha256
+vagrant box list
 ```
 
-   The build needs an elevated session and `oscdimg` (see [Image build](docs/image-build.md#requirements-for-the-build)) and takes roughly 7 minutes once the ISO is cached. If a release already exists, you can skip the build and download the published box instead (see [GitHub validation and releases](docs/github-releases.md)). The box is about 2.6 GiB, over GitHub's 2 GiB per-file release limit, so it is hosted in an Azure Storage account instead (see [Image build](docs/image-build.md#box-size-and-where-to-host-it)).
+   See [Getting the box](docs/image-build.md) for both options.
 
 3. Deploy the complete cluster from elevated PowerShell:
 
@@ -237,26 +224,16 @@ Expected high-level state:
 
 For the complete layer-by-layer acceptance runbook, including north-south traffic validation, see [Post-deployment validation](docs/post-deployment-validation.md).
 
-## CI and releases
+## CI
 
-GitHub Actions uses `ubuntu-latest` only for source validation through `.github/workflows/validate.yml` (Packer fmt/validate, yamllint, Ansible syntax, template rendering, shellcheck, Vagrantfile syntax, actionlint and PSScriptAnalyzer). The Hyper-V Vagrant box is built locally on the Windows Hyper-V host. See [GitHub validation and releases](docs/github-releases.md) for details.
-
-Maintainers can build and publish the box in one step from the repository root (this needs write access to the repository). `-Build` drives Packer and Hyper-V, so it needs an **elevated** PowerShell 7 session; publishing an already-built box does not:
-
-```powershell
-.\powershell\Publish-K8sBoxRelease.ps1 -Build -Register   # elevated; tag auto-increments
-.\powershell\Publish-K8sBoxRelease.ps1 -Build -Tag v1.2.0 # elevated; explicit tag
-.\powershell\Publish-K8sBoxRelease.ps1 -Tag v1.0.0        # publish an already-built box
-```
-
-The helper requires `gh auth login`, refuses boxes of 2 GiB or more (the GitHub Releases per-file limit; the box is about 2.6 GiB, so this stops, and the box is hosted in Azure Storage instead, see [Image build](docs/image-build.md#box-size-and-where-to-host-it)), writes `SHA256SUMS`, and creates or updates a GitHub Release containing the box and checksum. Details: [GitHub validation and releases](docs/github-releases.md).
+GitHub Actions uses `ubuntu-latest` only for source validation through `.github/workflows/validate.yml` (yamllint, Ansible syntax, template rendering, shellcheck, Vagrantfile syntax, actionlint and PSScriptAnalyzer). It never builds the box or creates VMs. Building and publishing the Hyper-V Vagrant box is done in the [hyperv-packer-images](https://github.com/elmi70/hyperv-packer-images) repository. See [GitHub validation (CI)](docs/ci.md) for details.
 
 ## Documentation
 
 - [Prerequisites](docs/prerequisites.md)
 - [Script runbook (what to run, in order)](docs/script-order.md)
 - [Architecture](docs/architecture.md)
-- [Image build](docs/image-build.md)
+- [Getting the box](docs/image-build.md)
 - [Networking](docs/networking.md)
 - [Kubernetes deployment](docs/kubernetes.md)
 - [Cluster networking and traffic](docs/networking-stack.md)
@@ -264,7 +241,7 @@ The helper requires `gh auth login`, refuses boxes of 2 GiB or more (the GitHub 
 - [Snapshots](docs/snapshots.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Post-deployment validation](docs/post-deployment-validation.md)
-- [GitHub validation and releases](docs/github-releases.md)
+- [GitHub validation (CI)](docs/ci.md)
 
 ## Repository layout
 
@@ -281,7 +258,6 @@ k8s-hyperv-lab/
 │   ├── calico/
 │   ├── metallb/
 │   └── traefik/
-├── packer/
 ├── powershell/
 ├── vagrant/
 │   └── scripts/
