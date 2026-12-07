@@ -57,7 +57,6 @@ build {
     scripts = ["scripts/setup.sh"]
   }
   post-processor "vagrant" {
-    output            = "output/ubuntu-26.04.1-hyperv.box"
-    compression_level = 9
+    output = "output/ubuntu-26.04.1-hyperv.box"
   }
 }
